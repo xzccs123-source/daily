@@ -1091,22 +1091,26 @@ function renderCharts() {
   });
 
   // Category pie
-  renderPie('chart-category', catCounts, 'chart-category-inst');
-  // Mood pie
-  renderPie('chart-mood', moodCounts, 'chart-mood-inst');
+  const catColors = ['#8a9eb5','#8aa88a','#b59595','#b5ac8a','#8aa8a0','#a095b5','#b5958a','#95a88a','#8a95b5','#a0b595'];
+  renderPie('chart-category', catCounts, catColors, 'chart-category-inst');
+  // Mood pie — use mood colors
+  const moodColors = Object.keys(moodCounts).map(label => {
+    const mood = d.moods.find(m => m.label === label);
+    return mood ? mood.color : '#9e9e9e';
+  });
+  renderPie('chart-mood', moodCounts, moodColors, 'chart-mood-inst');
   // Activity bar
   renderBar('chart-activity-bar', actCounts, 'chart-activity-bar-inst');
   // Daily count line
   renderLine('chart-daily-count', dailyCounts, 'chart-daily-count-inst');
 }
 
-function renderPie(canvasId, data, instKey) {
+function renderPie(canvasId, data, colors, instKey) {
   const ctx = document.getElementById(canvasId).getContext('2d');
   if (chartInstances[instKey]) chartInstances[instKey].destroy();
 
   const labels = Object.keys(data);
   const values = Object.values(data);
-  const colors = ['#111', '#333', '#555', '#777', '#999', '#bbb', '#ddd', '#e8e8e8', '#c5c5c5', '#a0a0a0'];
 
   chartInstances[instKey] = new Chart(ctx, {
     type: 'doughnut',
@@ -1146,7 +1150,7 @@ function renderBar(canvasId, data, instKey) {
       labels: labels,
       datasets: [{
         data: values,
-        backgroundColor: '#111',
+        backgroundColor: '#7b93b0',
         barThickness: 16
       }]
     },
@@ -1185,12 +1189,12 @@ function renderLine(canvasId, data, instKey) {
       labels: labels,
       datasets: [{
         data: values,
-        borderColor: '#000',
-        backgroundColor: 'rgba(0,0,0,.03)',
+        borderColor: '#b86868',
+        backgroundColor: 'rgba(184,104,104,.08)',
         fill: true,
-        borderWidth: 1,
-        pointRadius: 1.5,
-        pointBackgroundColor: '#000',
+        borderWidth: 1.5,
+        pointRadius: 2,
+        pointBackgroundColor: '#b86868',
         tension: 0.2
       }]
     },
