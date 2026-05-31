@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>每日记录</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --c0: #000; --c1: #111; --c2: #333; --c5: #999;
+  --c7: #e5e5e5; --c8: #f0f0f0; --c9: #f7f7f7; --cw: #fff;
+  --red: #b91c1c;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-weight: 300; color: var(--c1); background: var(--cw);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+input, textarea, button { font-family: inherit; font-weight: inherit; }
+#app { max-width: 680px; margin: 0 auto; padding: 0 16px 40px; }
+
+/* Tabs */
+.tabs {
+  position: sticky; top: 0; z-index: 20; background: var(--cw);
+  display: flex; border-bottom: 1px solid var(--c0);
+  padding: 0 4px;
+}
+.tab-btn {
+  flex: 1; padding: 12px 4px; font-size: .8rem; font-weight: 300;
+  letter-spacing: .04em; text-align: center; cursor: pointer;
+  background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--c5); transition: color .15s, border-color .15s;
+}
+.tab-btn.active { color: var(--c0); border-bottom-color: var(--c0); font-weight: 400; }
+
+/* Panels */
+.tab { display: none; padding-top: 20px; }
+.tab.active { display: block; }
+
+/* Buttons & Inputs */
+.btn {
+  padding: 8px 16px; font-size: .78rem; font-weight: 300; letter-spacing: .03em;
+  background: var(--c0); color: var(--cw); border: 1px solid var(--c0); cursor: pointer;
+  border-radius: 0; transition: opacity .15s;
+}
+.btn:active { opacity: .7; }
+.btn-dim {
+  padding: 8px 16px; font-size: .78rem; font-weight: 300; letter-spacing: .03em;
+  background: var(--cw); color: var(--c1); border: 1px solid var(--c7); cursor: pointer;
+  border-radius: 0; transition: border-color .15s;
+}
+.btn-dim:active { border-color: var(--c0); }
+.btn-xs {
+  padding: 3px 8px; font-size: .7rem; letter-spacing: .03em;
+  background: none; border: 1px solid var(--c7); cursor: pointer; border-radius: 0;
+  color: var(--c2); min-width: 28px; min-height: 28px; text-align: center;
+}
+.btn-xs:active { border-color: var(--c0); }
+.btn-del {
+  padding: 3px 8px; font-size: .68rem; letter-spacing: .03em;
+  background: none; border: none; cursor: pointer; color: var(--c5);
+  min-width: 28px; min-height: 28px;
+}
+.btn-del:hover, .btn-del:active { color: var(--red); }
+.inp {
+  padding: 8px 10px; font-size: .8rem; font-weight: 300; border: 1px solid var(--c7);
+  border-radius: 0; outline: none; background: var(--cw); color: var(--c1);
+  transition: border-color .15s; width: 100%;
+}
+.inp:focus { border-color: var(--c0); }
+.inp-sm { padding: 6px 8px; font-size: .75rem; }
+select.inp { -webkit-appearance: none; appearance: none; cursor: pointer; }
+
+/* Record tab */
+.date-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.date-bar .inp { width: auto; }
+.date-bar .date-label { font-size: .85rem; letter-spacing: .04em; color: var(--c2); }
+
+.log-entry {
+  border-bottom: 1px solid var(--c8); position: relative;
+  transition: background .15s;
+}
+.log-entry.is-dragging {
+  background: var(--c9); z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+.log-entry-row {
+  display: flex; align-items: center; gap: 8px; padding: 10px 0;
+}
+.drag-handle {
+  cursor: grab; color: var(--c5); font-size: .9rem; padding: 6px 4px;
+  min-width: 28px; min-height: 44px; display: flex; align-items: center; justify-content: center;
+  touch-action: none; user-select: none; letter-spacing: .1em;
+}
+.drag-handle:active { cursor: grabbing; }
+.log-entry-name {
+  flex: 1; font-size: .85rem; letter-spacing: .03em; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.log-entry-cat { font-size: .65rem; color: var(--c5); text-transform: uppercase; letter-spacing: .06em; margin-left: 4px; }
+.mood-trigger {
+  font-size: 1.3rem; cursor: pointer; padding: 6px; min-width: 44px; min-height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; background: none; border-radius: 0; position: relative;
+}
+.mood-popup {
+  position: absolute; bottom: 100%; right: 0; background: var(--cw);
+  border: 1px solid var(--c0); padding: 6px 8px; display: none; gap: 4px;
+  z-index: 15; margin-bottom: 4px; white-space: nowrap;
+}
+.mood-popup.show { display: flex; }
+.mood-opt {
+  font-size: 1.3rem; cursor: pointer; padding: 6px; border: none; background: none;
+  border-radius: 0; min-width: 40px; min-height: 40px; display: flex; align-items: center; justify-content: center;
+  transition: transform .1s;
+}
+.mood-opt:active { transform: scale(1.2); }
+.mood-opt.selected { outline: 1px solid var(--c0); outline-offset: -1px; }
+.notes-toggle {
+  font-size: .68rem; color: var(--c5); cursor: pointer; letter-spacing: .03em;
+  padding: 4px; white-space: nowrap; min-height: 28px; display: flex; align-items: center;
+  background: none; border: none;
+}
+.notes-toggle.has-content { color: var(--c2); }
+.notes-preview { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c5); font-size: .65rem; }
+.notes-area {
+  display: none; padding: 0 0 10px 36px;
+}
+.notes-area.show { display: block; }
+.notes-area textarea {
+  width: 100%; padding: 8px; font-size: .78rem; border: 1px solid var(--c7);
+  border-radius: 0; resize: vertical; min-height: 48px; outline: none; font-weight: 300;
+  background: var(--c9); color: var(--c1);
+}
+.notes-area textarea:focus { border-color: var(--c0); }
+.log-delete {
+  font-size: .85rem; cursor: pointer; color: var(--c5); padding: 6px;
+  min-width: 36px; min-height: 44px; display: flex; align-items: center; justify-content: center;
+  background: none; border: none;
+}
+.log-delete:active { color: var(--red); }
+.add-bar { margin-top: 16px; }
+.empty-hint { text-align: center; color: var(--c5); font-size: .8rem; padding: 40px 0; letter-spacing: .04em; }
+
+/* Library tab */
+.lib-section { margin-bottom: 28px; }
+.lib-section h3 { font-size: .78rem; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 12px; color: var(--c2); }
+.lib-row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+.lib-row .inp { flex: 1; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px;
+  font-size: .72rem; letter-spacing: .03em; border: 1px solid var(--c7);
+  background: var(--cw);
+}
+.tag .tag-del { cursor: pointer; color: var(--c5); font-size: .85rem; margin-left: 2px; background: none; border: none; padding: 0 2px; }
+.tag .tag-del:hover { color: var(--red); }
+.act-group { margin-bottom: 14px; }
+.act-group-title { font-size: .7rem; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; color: var(--c5); margin-bottom: 6px; }
+.act-item {
+  display: flex; align-items: center; gap: 8px; padding: 7px 0;
+  border-bottom: 1px solid var(--c8); font-size: .82rem;
+}
+.act-item-name { flex: 1; letter-spacing: .02em; }
+.act-item-cat { font-size: .65rem; color: var(--c5); letter-spacing: .04em; }
+
+/* Stats tab */
+.stats-subtabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 1px solid var(--c7); }
+.stats-subtab {
+  padding: 8px 16px; font-size: .75rem; letter-spacing: .04em; cursor: pointer;
+  background: none; border: none; border-bottom: 1px solid transparent; color: var(--c5);
+}
+.stats-subtab.active { color: var(--c0); border-bottom-color: var(--c0); }
+.stats-section { display: none; }
+.stats-section.active { display: block; }
+.range-bar { display: flex; gap: 4px; margin-bottom: 16px; }
+.range-btn {
+  padding: 4px 12px; font-size: .7rem; letter-spacing: .03em; cursor: pointer;
+  background: none; border: 1px solid var(--c7); color: var(--c5); border-radius: 0;
+}
+.range-btn.active { background: var(--c0); color: var(--cw); border-color: var(--c0); }
+
+/* Calendar */
+.cal-nav-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 12px; }
+.cal-title { font-size: .9rem; letter-spacing: .05em; font-weight: 400; min-width: 120px; text-align: center; }
+.cal-nav {
+  padding: 6px 12px; font-size: .8rem; cursor: pointer; background: none; border: 1px solid var(--c7);
+  color: var(--c2); border-radius: 0; min-width: 36px; min-height: 36px;
+}
+.cal-nav:active { border-color: var(--c0); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: var(--c7); border: 1px solid var(--c7); }
+.cal-day-header {
+  background: var(--cw); padding: 6px 2px; text-align: center; font-size: .65rem;
+  letter-spacing: .05em; color: var(--c5); font-weight: 400;
+}
+.cal-cell {
+  background: var(--cw); padding: 4px 2px; min-height: 60px; cursor: pointer;
+  transition: background .1s; overflow: hidden; position: relative;
+}
+.cal-cell:active { background: var(--c9); }
+.cal-cell-out { opacity: .3; cursor: default; }
+.cal-cell-out:active { background: var(--cw); }
+.cal-cell-today { box-shadow: inset 0 0 0 2px var(--c0); }
+.cal-day-num { font-size: .7rem; color: var(--c2); display: block; margin-bottom: 2px; letter-spacing: .02em; }
+.cal-dots { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 1px; }
+.cal-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.cal-names { display: flex; flex-direction: column; gap: 1px; }
+.cal-name { font-size: .55rem; color: var(--c5); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .01em; }
+.cal-more { font-size: .55rem; color: var(--c2); }
+
+/* Charts */
+.chart-wrap { max-width: 100%; margin-bottom: 24px; }
+.chart-wrap canvas { max-height: 260px; }
+.charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 500px) { .charts-row { grid-template-columns: 1fr; } }
+
+/* Data tab */
+.data-section { margin-bottom: 24px; }
+.data-section h3 { font-size: .78rem; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; color: var(--c2); }
+.data-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.file-inp { display: none; }
+
+/* Overlay */
+.overlay {
+  position: fixed; inset: 0; z-index: 50; display: none;
+  align-items: flex-end; justify-content: center;
+  background: rgba(0,0,0,.2);
+}
+.overlay.show { display: flex; }
+.overlay-panel {
+  background: var(--cw); width: 100%; max-width: 680px; max-height: 70vh;
+  display: flex; flex-direction: column; border-top: 1px solid var(--c0);
+  animation: slideUp .2s ease;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.overlay-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; border-bottom: 1px solid var(--c7);
+  position: sticky; top: 0; background: var(--cw); z-index: 2;
+}
+.overlay-head h3 { font-size: .82rem; font-weight: 400; letter-spacing: .05em; }
+.overlay-close { font-size: 1.2rem; cursor: pointer; padding: 6px; background: none; border: none; color: var(--c2); min-width: 36px; min-height: 36px; }
+.overlay-filter { display: flex; gap: 4px; padding: 8px 16px; overflow-x: auto; border-bottom: 1px solid var(--c8); }
+.overlay-filter-btn {
+  padding: 4px 10px; font-size: .68rem; letter-spacing: .03em; cursor: pointer;
+  background: none; border: 1px solid var(--c7); color: var(--c5); border-radius: 0;
+  white-space: nowrap; flex-shrink: 0;
+}
+.overlay-filter-btn.active { background: var(--c0); color: var(--cw); border-color: var(--c0); }
+.overlay-list { flex: 1; overflow-y: auto; padding: 8px 16px; }
+.overlay-item {
+  padding: 12px 0; border-bottom: 1px solid var(--c8); cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  transition: background .1s;
+}
+.overlay-item:active { background: var(--c9); }
+.overlay-item-name { font-size: .82rem; letter-spacing: .02em; }
+.overlay-item-cat { font-size: .65rem; color: var(--c5); letter-spacing: .04em; }
+.overlay-item-added { font-size: .65rem; color: var(--c5); letter-spacing: .04em; }
+.overlay-empty { text-align: center; color: var(--c5); font-size: .78rem; padding: 32px 0; letter-spacing: .04em; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 100;
+  padding: 10px 20px; background: var(--c0); color: var(--cw);
+  font-size: .75rem; letter-spacing: .04em; opacity: 0; transition: opacity .25s;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; }
+
+/* Print */
+@media print {
+  body * { visibility: hidden; }
+  #print-area, #print-area * { visibility: visible; }
+  #print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 20px; }
+}
+#print-area { display: none; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <nav class="tabs" id="tabs">
+    <button class="tab-btn active" data-tab="record">记录</button>
+    <button class="tab-btn" data-tab="library">活动库</button>
+    <button class="tab-btn" data-tab="stats">统计</button>
+    <button class="tab-btn" data-tab="data">数据</button>
+  </nav>
+
+  <!-- Tab 1: Record -->
+  <section class="tab active" id="tab-record">
+    <div class="date-bar">
+      <span class="date-label">日期</span>
+      <input type="date" class="inp inp-sm" id="record-date">
+    </div>
+    <div id="log-list"></div>
+    <div class="add-bar">
+      <button class="btn" id="btn-add-activity">+ 添加活动</button>
+    </div>
+  </section>
+
+  <!-- Tab 2: Library -->
+  <section class="tab" id="tab-library">
+    <div class="lib-section">
+      <h3>分类</h3>
+      <div class="lib-row">
+        <input class="inp inp-sm" id="cat-input" placeholder="输入新分类名称">
+        <button class="btn btn-dim" id="btn-add-cat">添加</button>
+      </div>
+      <div class="tag-list" id="cat-list"></div>
+    </div>
+
+    <div class="lib-section">
+      <h3>活动</h3>
+      <div class="lib-row">
+        <input class="inp inp-sm" id="act-name-input" placeholder="活动名称">
+        <select class="inp inp-sm" id="act-cat-select" style="max-width:140px"></select>
+        <button class="btn btn-dim" id="btn-add-act">添加</button>
+      </div>
+      <div id="act-list"></div>
+    </div>
+
+    <div class="lib-section">
+      <h3>情绪</h3>
+      <div class="lib-row">
+        <input class="inp inp-sm" id="mood-emoji-input" placeholder="emoji" style="max-width:60px;text-align:center;font-size:1.2rem">
+        <input class="inp inp-sm" id="mood-label-input" placeholder="标签" style="max-width:100px">
+        <button class="btn btn-dim" id="btn-add-mood">添加</button>
+      </div>
+      <div class="tag-list" id="mood-list"></div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Stats -->
+  <section class="tab" id="tab-stats">
+    <div class="stats-subtabs" id="stats-subtabs">
+      <button class="stats-subtab active" data-stats="calendar">日历</button>
+      <button class="stats-subtab" data-stats="charts">图表</button>
+    </div>
+    <div class="stats-section active" id="stats-calendar">
+      <div id="cal-container"></div>
+    </div>
+    <div class="stats-section" id="stats-charts">
+      <div class="range-bar" id="chart-range"></div>
+      <div class="charts-row">
+        <div class="chart-wrap"><canvas id="chart-category"></canvas></div>
+        <div class="chart-wrap"><canvas id="chart-mood"></canvas></div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-activity-bar"></canvas></div>
+      <div class="chart-wrap"><canvas id="chart-daily-count"></canvas></div>
+    </div>
+  </section>
+
+  <!-- Tab 4: Data -->
+  <section class="tab" id="tab-data">
+    <div class="data-section">
+      <h3>导出</h3>
+      <div class="data-row">
+        <button class="btn btn-dim" id="btn-export-json">导出 JSON</button>
+        <button class="btn btn-dim" id="btn-export-csv">导出 CSV</button>
+        <button class="btn btn-dim" id="btn-print">打印 / PDF</button>
+      </div>
+    </div>
+    <div class="data-section">
+      <h3>导入</h3>
+      <div class="data-row">
+        <button class="btn btn-dim" id="btn-import-trigger">导入 JSON 文件</button>
+        <input type="file" accept=".json" class="file-inp" id="file-import">
+      </div>
+      <p style="font-size:.68rem;color:var(--c5);letter-spacing:.03em">导入会与现有数据合并，不会覆盖已有记录。</p>
+    </div>
+  </section>
+</div>
+
+<!-- Bottom sheet for adding activity -->
+<div class="overlay" id="picker-overlay">
+  <div class="overlay-panel">
+    <div class="overlay-head">
+      <h3>选择活动</h3>
+      <button class="overlay-close" id="picker-close">&times;</button>
+    </div>
+    <div class="overlay-filter" id="picker-filter"></div>
+    <div class="overlay-list" id="picker-list"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Print area -->
+<div id="print-area"></div>
+
+<script>
+// ==== DATA ====
+const K = 'actlog-v1';
+const DEF = {
+  categories: [],
+  moods: [
+    { id: 'm1', emoji: '\u{1f60a}', label: '开心', color: '#5b8c5a' },
+    { id: 'm2', emoji: '\u{1f610}', label: '一般', color: '#9e9e9e' },
+    { id: 'm3', emoji: '\u{1f62b}', label: '疲惫', color: '#7b93b0' },
+    { id: 'm4', emoji: '\u{1f4aa}', label: '充实', color: '#3a3a3a' },
+    { id: 'm5', emoji: '\u{1f624}', label: '烦躁', color: '#b86868' }
+  ],
+  activities: [],
+  logs: {}
+};
+
+function gid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+let d;
+let currentDate = todayStr();
+let toastTimer = null;
+
+function todayStr() {
+  const t = new Date();
+  return t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(K);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      d = { ...DEF, ...parsed };
+      if (!d.moods || !Array.isArray(d.moods)) d.moods = [...DEF.moods];
+      if (!d.activities || !Array.isArray(d.activities)) d.activities = [];
+      if (!d.logs || typeof d.logs !== 'object') d.logs = {};
+      if (!d.categories || !Array.isArray(d.categories)) d.categories = [];
+    } else {
+      d = JSON.parse(JSON.stringify(DEF));
+    }
+  } catch (e) {
+    d = JSON.parse(JSON.stringify(DEF));
+  }
+}
+
+function save() {
+  localStorage.setItem(K, JSON.stringify(d));
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if (toastTimer) clearTimeout(toastTimer);
+  el.textContent = msg;
+  el.classList.add('show');
+  toastTimer = setTimeout(() => { el.classList.remove('show'); }, 1600);
+}
+
+// ==== TAB SWITCHING ====
+document.getElementById('tabs').addEventListener('click', e => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  const tab = btn.dataset.tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'stats') renderStats();
+  if (tab === 'library') renderLibrary();
+});
+
+function switchToRecord(dateStr) {
+  currentDate = dateStr;
+  document.getElementById('record-date').value = dateStr;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('[data-tab="record"]').classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-record').classList.add('active');
+  renderRecord();
+}
+
+// ==== TOAST ====
+// (defined above)
+
+// ==== RECORD TAB ====
+const recordDateInput = document.getElementById('record-date');
+recordDateInput.value = currentDate;
+recordDateInput.addEventListener('change', () => {
+  currentDate = recordDateInput.value;
+  renderRecord();
+});
+
+function getEntries(dateStr) {
+  if (!d.logs[dateStr]) d.logs[dateStr] = [];
+  return d.logs[dateStr];
+}
+
+function renderRecord() {
+  recordDateInput.value = currentDate;
+  const entries = getEntries(currentDate);
+  const container = document.getElementById('log-list');
+  const actMap = {};
+  d.activities.forEach(a => { actMap[a.id] = a; });
+
+  if (entries.length === 0) {
+    container.innerHTML = '<div class="empty-hint">还没有记录，点击下方按钮添加</div>';
+    return;
+  }
+
+  let html = '';
+  entries.forEach((entry, idx) => {
+    const act = actMap[entry.activityId];
+    const mood = d.moods.find(m => m.id === entry.moodId);
+    const moodEmoji = mood ? mood.emoji : '\u{1f610}';
+    const actName = act ? act.name : '(已删除)';
+    const actCat = act ? act.category : '';
+    const hasNotes = entry.notes && entry.notes.trim();
+
+    html += '<div class="log-entry" data-index="' + idx + '">';
+    html += '<div class="log-entry-row">';
+    html += '<span class="drag-handle" title="拖动排序">☰</span>';
+    html += '<span class="log-entry-name">' + escHtml(actName) + (actCat ? '<span class="log-entry-cat">' + escHtml(actCat) + '</span>' : '') + '</span>';
+    html += '<div style="position:relative">';
+    html += '<button class="mood-trigger" data-idx="' + idx + '">' + moodEmoji + '</button>';
+    html += '<div class="mood-popup" data-idx="' + idx + '">';
+    d.moods.forEach(m => {
+      html += '<button class="mood-opt' + (entry.moodId === m.id ? ' selected' : '') + '" data-mood="' + m.id + '" data-idx="' + idx + '" title="' + escHtml(m.label) + '">' + m.emoji + '</button>';
+    });
+    html += '</div></div>';
+    html += '<button class="notes-toggle' + (hasNotes ? ' has-content' : '') + '" data-idx="' + idx + '">' + (hasNotes ? '备注 ▾ <span class="notes-preview">' + escHtml(entry.notes.slice(0, 12)) + '</span>' : '备注 ▸') + '</button>';
+    html += '<button class="log-delete" data-idx="' + idx + '" title="删除">&times;</button>';
+    html += '</div>';
+    html += '<div class="notes-area' + (hasNotes ? ' show' : '') + '" data-idx="' + idx + '">';
+    html += '<textarea class="notes-ta" data-idx="' + idx + '" placeholder="一两句话...">' + escHtml(entry.notes || '') + '</textarea>';
+    html += '</div>';
+    html += '</div>';
+  });
+
+  container.innerHTML = html;
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Drag and drop
+function initDrag(container) {
+  if (container.dataset.dragReady) return;
+  container.dataset.dragReady = '1';
+  let dragItem = null, startY = 0, startIdx = -1, currentDy = 0;
+  let moveHandler, upHandler;
+
+  container.addEventListener('pointerdown', e => {
+    const handle = e.target.closest('.drag-handle');
+    if (!handle) return;
+    dragItem = handle.closest('.log-entry');
+    if (!dragItem) return;
+
+    e.preventDefault();
+    startIdx = parseInt(dragItem.dataset.index);
+    startY = e.clientY;
+    currentDy = 0;
+    dragItem.classList.add('is-dragging');
+    const rect = dragItem.getBoundingClientRect();
+
+    moveHandler = ev => {
+      currentDy = ev.clientY - startY;
+      dragItem.style.transform = 'translateY(' + currentDy + 'px)';
+      dragItem.style.opacity = '0.92';
+
+      const items = [...container.children].filter(c => c !== dragItem && c.classList.contains('log-entry'));
+      const dragMid = rect.top + rect.height / 2 + currentDy;
+
+      for (const item of items) {
+        const ir = item.getBoundingClientRect();
+        const itemMid = ir.top + ir.height / 2;
+        if (dragMid < itemMid && parseInt(item.dataset.index) < parseInt(dragItem.dataset.index)) {
+          container.insertBefore(dragItem, item);
+        } else if (dragMid > itemMid && parseInt(item.dataset.index) > parseInt(dragItem.dataset.index)) {
+          container.insertBefore(dragItem, item.nextSibling);
+        }
+      }
+    };
+
+    upHandler = () => {
+      document.removeEventListener('pointermove', moveHandler);
+      document.removeEventListener('pointerup', upHandler);
+      document.removeEventListener('pointercancel', upHandler);
+      dragItem.classList.remove('is-dragging');
+      dragItem.style.transform = '';
+      dragItem.style.opacity = '';
+
+      const newOrder = [];
+      container.querySelectorAll('.log-entry').forEach(el => {
+        newOrder.push(parseInt(el.dataset.index));
+      });
+
+      const entries = getEntries(currentDate);
+      if (newOrder.length === entries.length) {
+        const reordered = newOrder.map(i => entries[i]);
+        d.logs[currentDate] = reordered;
+        save();
+        renderRecord();
+      }
+
+      dragItem = null;
+    };
+
+    document.addEventListener('pointermove', moveHandler, { passive: false });
+    document.addEventListener('pointerup', upHandler);
+    document.addEventListener('pointercancel', upHandler);
+  });
+}
+
+// Log entry actions (event delegation)
+document.getElementById('log-list').addEventListener('click', e => {
+  // Mood trigger
+  const trig = e.target.closest('.mood-trigger');
+  if (trig) {
+    e.stopPropagation();
+    const popup = trig.nextElementSibling;
+    const wasOpen = popup.classList.contains('show');
+    document.querySelectorAll('.mood-popup.show').forEach(p => p.classList.remove('show'));
+    if (!wasOpen) popup.classList.add('show');
+    return;
+  }
+
+  // Mood option
+  const opt = e.target.closest('.mood-opt');
+  if (opt) {
+    e.stopPropagation();
+    const idx = parseInt(opt.dataset.idx);
+    const moodId = opt.dataset.mood;
+    const entries = getEntries(currentDate);
+    if (entries[idx]) {
+      entries[idx].moodId = moodId;
+      save();
+      renderRecord();
+    }
+    return;
+  }
+
+  // Notes toggle
+  const nt = e.target.closest('.notes-toggle');
+  if (nt) {
+    e.stopPropagation();
+    const idx = parseInt(nt.dataset.idx);
+    const area = document.querySelector('.notes-area[data-idx="' + idx + '"]');
+    if (area) area.classList.toggle('show');
+    return;
+  }
+
+  // Delete
+  const del = e.target.closest('.log-delete');
+  if (del) {
+    e.stopPropagation();
+    const idx = parseInt(del.dataset.idx);
+    const entries = getEntries(currentDate);
+    entries.splice(idx, 1);
+    save();
+    renderRecord();
+    return;
+  }
+});
+
+// Notes textarea change
+document.getElementById('log-list').addEventListener('input', e => {
+  const ta = e.target.closest('.notes-ta');
+  if (!ta) return;
+  const idx = parseInt(ta.dataset.idx);
+  const entries = getEntries(currentDate);
+  if (entries[idx]) {
+    entries[idx].notes = ta.value;
+    save();
+  }
+});
+
+// Close mood popups on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('.mood-trigger') && !e.target.closest('.mood-popup')) {
+    document.querySelectorAll('.mood-popup.show').forEach(p => p.classList.remove('show'));
+  }
+});
+
+// Add activity button -> open picker
+document.getElementById('btn-add-activity').addEventListener('click', () => openPicker());
+document.getElementById('picker-close').addEventListener('click', () => closePicker());
+document.getElementById('picker-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('picker-overlay')) closePicker();
+});
+
+function openPicker() {
+  const overlay = document.getElementById('picker-overlay');
+  renderPickerFilters();
+  renderPickerList(null);
+  overlay.classList.add('show');
+}
+
+function closePicker() {
+  document.getElementById('picker-overlay').classList.remove('show');
+}
+
+let pickerFilter = null; // null = all, or category string
+
+function renderPickerFilters() {
+  const container = document.getElementById('picker-filter');
+  let html = '<button class="overlay-filter-btn' + (pickerFilter === null ? ' active' : '') + '" data-cat="">全部</button>';
+  d.categories.forEach(cat => {
+    html += '<button class="overlay-filter-btn' + (pickerFilter === cat ? ' active' : '') + '" data-cat="' + escHtml(cat) + '">' + escHtml(cat) + '</button>';
+  });
+  container.innerHTML = html;
+}
+
+document.getElementById('picker-filter').addEventListener('click', e => {
+  const btn = e.target.closest('.overlay-filter-btn');
+  if (!btn) return;
+  pickerFilter = btn.dataset.cat || null;
+  if (pickerFilter === '') pickerFilter = null;
+  renderPickerFilters();
+  renderPickerList(pickerFilter);
+});
+
+function renderPickerList(filter) {
+  const container = document.getElementById('picker-list');
+  const entries = getEntries(currentDate);
+  const addedIds = new Set(entries.map(e => e.activityId));
+
+  let acts = d.activities;
+  if (filter) acts = acts.filter(a => a.category === filter);
+
+  if (acts.length === 0) {
+    container.innerHTML = '<div class="overlay-empty">没有活动，请先在「活动库」中添加</div>';
+    return;
+  }
+
+  let html = '';
+  acts.forEach(a => {
+    const added = addedIds.has(a.id);
+    html += '<div class="overlay-item" data-act-id="' + a.id + '">';
+    html += '<span class="overlay-item-name">' + escHtml(a.name) + (a.category ? ' <span class="overlay-item-cat">' + escHtml(a.category) + '</span>' : '') + '</span>';
+    if (added) html += '<span class="overlay-item-added">已添加</span>';
+    html += '</div>';
+  });
+  container.innerHTML = html;
+}
+
+document.getElementById('picker-list').addEventListener('click', e => {
+  const item = e.target.closest('.overlay-item');
+  if (!item) return;
+  const actId = item.dataset.actId;
+  const entries = getEntries(currentDate);
+  entries.push({ activityId: actId, moodId: 'm1', notes: '' });
+  save();
+  renderRecord();
+  closePicker();
+  toast('已添加');
+});
+
+// ==== LIBRARY TAB ====
+function renderLibrary() {
+  renderCatList();
+  renderActCatSelect();
+  renderActList();
+  renderMoodList();
+}
+
+// Categories
+function renderCatList() {
+  const container = document.getElementById('cat-list');
+  if (d.categories.length === 0) {
+    container.innerHTML = '<span style="font-size:.7rem;color:var(--c5)">暂无分类，请添加</span>';
+    return;
+  }
+  let html = '';
+  d.categories.forEach(cat => {
+    html += '<span class="tag">' + escHtml(cat) + '<button class="tag-del" data-cat="' + escHtml(cat) + '">&times;</button></span>';
+  });
+  container.innerHTML = html;
+}
+
+document.getElementById('cat-list').addEventListener('click', e => {
+  const del = e.target.closest('.tag-del');
+  if (!del) return;
+  const cat = del.dataset.cat;
+  const count = d.activities.filter(a => a.category === cat).length;
+  if (!confirm('删除分类「' + cat + '」？\n' + (count > 0 ? '该分类下的 ' + count + ' 项活动将变为「无分类」。' : ''))) return;
+  d.categories = d.categories.filter(c => c !== cat);
+  d.activities.forEach(a => { if (a.category === cat) a.category = ''; });
+  save();
+  renderLibrary();
+});
+
+document.getElementById('btn-add-cat').addEventListener('click', () => {
+  const input = document.getElementById('cat-input');
+  const name = input.value.trim();
+  if (!name) { toast('请输入分类名'); return; }
+  if (d.categories.includes(name)) { toast('分类已存在'); return; }
+  d.categories.push(name);
+  input.value = '';
+  save();
+  renderLibrary();
+  toast('已添加分类');
+});
+
+// Activities
+function renderActCatSelect() {
+  const sel = document.getElementById('act-cat-select');
+  let html = '<option value="">无分类</option>';
+  d.categories.forEach(cat => {
+    html += '<option value="' + escHtml(cat) + '">' + escHtml(cat) + '</option>';
+  });
+  sel.innerHTML = html;
+}
+
+function renderActList() {
+  const container = document.getElementById('act-list');
+  if (d.activities.length === 0) {
+    container.innerHTML = '<div style="font-size:.7rem;color:var(--c5);padding:12px 0">暂无活动</div>';
+    return;
+  }
+  const grouped = {};
+  d.activities.forEach(a => {
+    const cat = a.category || '无分类';
+    if (!grouped[cat]) grouped[cat] = [];
+    grouped[cat].push(a);
+  });
+  let html = '';
+  const order = ['无分类', ...d.categories];
+  order.forEach(cat => {
+    if (!grouped[cat]) return;
+    html += '<div class="act-group"><div class="act-group-title">' + escHtml(cat) + '</div>';
+    grouped[cat].forEach(a => {
+      html += '<div class="act-item"><span class="act-item-name">' + escHtml(a.name) + '</span><button class="btn-del act-del" data-id="' + a.id + '">&times;</button></div>';
+    });
+    html += '</div>';
+  });
+  container.innerHTML = html;
+}
+
+document.getElementById('act-list').addEventListener('click', e => {
+  const del = e.target.closest('.act-del');
+  if (!del) return;
+  const id = del.dataset.id;
+  const act = d.activities.find(a => a.id === id);
+  if (!confirm('删除活动「' + (act ? act.name : '') + '」？将从所有历史记录中移除。')) return;
+  d.activities = d.activities.filter(a => a.id !== id);
+  Object.keys(d.logs).forEach(date => {
+    d.logs[date] = d.logs[date].filter(e => e.activityId !== id);
+  });
+  save();
+  renderLibrary();
+});
+
+document.getElementById('btn-add-act').addEventListener('click', () => {
+  const nameInp = document.getElementById('act-name-input');
+  const catSel = document.getElementById('act-cat-select');
+  const name = nameInp.value.trim();
+  if (!name) { toast('请输入活动名称'); return; }
+  d.activities.push({ id: gid(), name: name, category: catSel.value });
+  nameInp.value = '';
+  catSel.value = '';
+  save();
+  renderLibrary();
+  toast('已添加活动');
+});
+
+// Moods
+function renderMoodList() {
+  const container = document.getElementById('mood-list');
+  let html = '';
+  d.moods.forEach(m => {
+    html += '<span class="tag">' + m.emoji + ' ' + escHtml(m.label) + (d.moods.length > 1 ? '<button class="tag-del mood-del" data-id="' + m.id + '">&times;</button>' : '') + '</span>';
+  });
+  container.innerHTML = html;
+}
+
+document.getElementById('mood-list').addEventListener('click', e => {
+  const del = e.target.closest('.mood-del');
+  if (!del) return;
+  if (d.moods.length <= 1) { toast('至少保留一个情绪'); return; }
+  const id = del.dataset.id;
+  const m = d.moods.find(mm => mm.id === id);
+  if (!confirm('删除情绪「' + (m ? m.label : '') + '」？')) return;
+  d.moods = d.moods.filter(mm => mm.id !== id);
+  // Reassign deleted mood to first available
+  Object.keys(d.logs).forEach(date => {
+    d.logs[date].forEach(e => {
+      if (e.moodId === id) e.moodId = d.moods[0].id;
+    });
+  });
+  save();
+  renderLibrary();
+});
+
+document.getElementById('btn-add-mood').addEventListener('click', () => {
+  const emojiInp = document.getElementById('mood-emoji-input');
+  const labelInp = document.getElementById('mood-label-input');
+  const emoji = emojiInp.value.trim();
+  const label = labelInp.value.trim();
+  if (!emoji || !label) { toast('请填写 emoji 和标签'); return; }
+  if (d.moods.find(m => m.label === label)) { toast('情绪标签已存在'); return; }
+  d.moods.push({ id: gid(), emoji: emoji, label: label, color: '#888' });
+  emojiInp.value = '';
+  labelInp.value = '';
+  save();
+  renderLibrary();
+  toast('已添加情绪');
+});
+
+// ==== STATS TAB ====
+let statsYear, statsMonth, chartRange = 30;
+let chartInstances = {};
+
+document.getElementById('stats-subtabs').addEventListener('click', e => {
+  const btn = e.target.closest('.stats-subtab');
+  if (!btn) return;
+  document.querySelectorAll('.stats-subtab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.stats-section').forEach(s => s.classList.remove('active'));
+  document.getElementById('stats-' + btn.dataset.stats).classList.add('active');
+  if (btn.dataset.stats === 'calendar') renderCalendar();
+  if (btn.dataset.stats === 'charts') renderChartRange();
+});
+
+function renderStats() {
+  const now = new Date();
+  statsYear = now.getFullYear();
+  statsMonth = now.getMonth();
+  renderCalendar();
+  if (document.getElementById('stats-charts').classList.contains('active')) {
+    renderChartRange();
+  }
+}
+
+function renderCalendar() {
+  const container = document.getElementById('cal-container');
+  const firstDay = new Date(statsYear, statsMonth, 1).getDay();
+  const daysInMonth = new Date(statsYear, statsMonth + 1, 0).getDate();
+  const today = todayStr();
+
+  let html = '<div class="cal-nav-row">';
+  html += '<button class="cal-nav" id="cal-prev">&larr;</button>';
+  html += '<span class="cal-title">' + statsYear + '年' + (statsMonth + 1) + '月</span>';
+  html += '<button class="cal-nav" id="cal-next">&rarr;</button>';
+  html += '</div>';
+
+  html += '<div class="cal-grid">';
+  ['日', '一', '二', '三', '四', '五', '六'].forEach(d => {
+    html += '<div class="cal-day-header">' + d + '</div>';
+  });
+
+  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+  for (let i = 0; i < totalCells; i++) {
+    const dayNum = i - firstDay + 1;
+    const inMonth = dayNum >= 1 && dayNum <= daysInMonth;
+    const dateStr = inMonth
+      ? statsYear + '-' + String(statsMonth + 1).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0')
+      : '';
+    const isToday = dateStr === today;
+
+    let cls = 'cal-cell';
+    if (!inMonth) cls += ' cal-cell-out';
+    if (isToday) cls += ' cal-cell-today';
+
+    html += '<div class="' + cls + '"' + (dateStr ? ' data-date="' + dateStr + '"' : '') + '>';
+    if (inMonth) {
+      html += '<span class="cal-day-num">' + dayNum + '</span>';
+      const entries = d.logs[dateStr] || [];
+      if (entries.length > 0) {
+        html += '<div class="cal-dots">';
+        entries.forEach(entry => {
+          const mood = d.moods.find(m => m.id === entry.moodId);
+          const color = mood ? mood.color : '#ccc';
+          html += '<span class="cal-dot" style="background:' + color + '"></span>';
+        });
+        html += '</div>';
+        html += '<div class="cal-names">';
+        const shown = [];
+        entries.forEach(entry => {
+          const act = d.activities.find(a => a.id === entry.activityId);
+          if (act && !shown.includes(act.name)) shown.push(act.name);
+        });
+        shown.slice(0, 2).forEach(name => {
+          html += '<span class="cal-name">' + escHtml(name.slice(0, 5)) + '</span>';
+        });
+        if (shown.length > 2) html += '<span class="cal-more">+' + (shown.length - 2) + '</span>';
+        html += '</div>';
+      }
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Legend
+  html += '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:.65rem;color:var(--c5);letter-spacing:.03em">';
+  d.moods.forEach(m => {
+    html += '<span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + m.color + ';margin-right:3px;vertical-align:middle"></span>' + m.emoji + ' ' + m.label + '</span>';
+  });
+  html += '</div>';
+
+  container.innerHTML = html;
+
+  document.getElementById('cal-prev').addEventListener('click', () => {
+    statsMonth--;
+    if (statsMonth < 0) { statsMonth = 11; statsYear--; }
+    renderCalendar();
+  });
+  document.getElementById('cal-next').addEventListener('click', () => {
+    statsMonth++;
+    if (statsMonth > 11) { statsMonth = 0; statsYear++; }
+    renderCalendar();
+  });
+}
+
+document.getElementById('cal-container').addEventListener('click', e => {
+  const cell = e.target.closest('.cal-cell');
+  if (!cell || !cell.dataset.date) return;
+  if (cell.classList.contains('cal-cell-out')) return;
+  switchToRecord(cell.dataset.date);
+});
+
+// Charts
+function getDateRange(days) {
+  const end = new Date();
+  const start = new Date();
+  if (days === 0) {
+    // All data: find earliest date in logs
+    const dates = Object.keys(d.logs).filter(k => d.logs[k].length > 0).sort();
+    if (dates.length === 0) return { start: new Date(), end: new Date() };
+    start.setTime(new Date(dates[0] + 'T00:00:00').getTime());
+  } else {
+    start.setDate(start.getDate() - days + 1);
+  }
+  return { start, end };
+}
+
+function isInRange(dateStr, start, end) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return d >= start && d <= end;
+}
+
+function renderChartRange() {
+  const container = document.getElementById('chart-range');
+  const ranges = [
+    { label: '近7天', days: 7 },
+    { label: '近30天', days: 30 },
+    { label: '近90天', days: 90 },
+    { label: '全部', days: 0 }
+  ];
+  container.innerHTML = ranges.map(r =>
+    '<button class="range-btn' + (chartRange === r.days ? ' active' : '') + '" data-days="' + r.days + '">' + r.label + '</button>'
+  ).join('');
+  renderCharts();
+}
+
+document.getElementById('chart-range').addEventListener('click', e => {
+  const btn = e.target.closest('.range-btn');
+  if (!btn) return;
+  chartRange = parseInt(btn.dataset.days);
+  renderChartRange();
+});
+
+function renderCharts() {
+  const { start, end } = getDateRange(chartRange);
+
+  // Collect data
+  let catCounts = {};
+  let moodCounts = {};
+  let actCounts = {};
+  const dailyCounts = {};
+  const allDates = Object.keys(d.logs).filter(d => d.logs[d].length > 0 && isInRange(d, start, end)).sort();
+
+  // Fill daily count range
+  if (chartRange > 0) {
+    const s = new Date(start);
+    const e = new Date(end);
+    for (let t = new Date(s); t <= e; t.setDate(t.getDate() + 1)) {
+      const ds = t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+      dailyCounts[ds] = 0;
+    }
+  }
+
+  allDates.forEach(dateStr => {
+    const entries = d.logs[dateStr];
+    entries.forEach(entry => {
+      const act = d.activities.find(a => a.id === entry.activityId);
+      const mood = d.moods.find(m => m.id === entry.moodId);
+      const cat = act ? (act.category || '无分类') : '(已删除)';
+      const actName = act ? act.name : '(已删除)';
+      const moodLabel = mood ? mood.label : '未知';
+
+      catCounts[cat] = (catCounts[cat] || 0) + 1;
+      moodCounts[moodLabel] = (moodCounts[moodLabel] || 0) + 1;
+      actCounts[actName] = (actCounts[actName] || 0) + 1;
+    });
+    dailyCounts[dateStr] = (dailyCounts[dateStr] || 0) + entries.length;
+  });
+
+  // Category pie
+  renderPie('chart-category', catCounts, 'chart-category-inst');
+  // Mood pie
+  renderPie('chart-mood', moodCounts, 'chart-mood-inst');
+  // Activity bar
+  renderBar('chart-activity-bar', actCounts, 'chart-activity-bar-inst');
+  // Daily count line
+  renderLine('chart-daily-count', dailyCounts, 'chart-daily-count-inst');
+}
+
+function renderPie(canvasId, data, instKey) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  if (chartInstances[instKey]) chartInstances[instKey].destroy();
+
+  const labels = Object.keys(data);
+  const values = Object.values(data);
+  const colors = ['#111', '#333', '#555', '#777', '#999', '#bbb', '#ddd', '#e8e8e8', '#c5c5c5', '#a0a0a0'];
+
+  chartInstances[instKey] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: values,
+        backgroundColor: labels.map((_, i) => colors[i % colors.length]),
+        borderColor: '#fff',
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { font: { size: 11, weight: 300 }, padding: 12, usePointStyle: true, pointStyleWidth: 8 }
+        }
+      }
+    }
+  });
+}
+
+function renderBar(canvasId, data, instKey) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  if (chartInstances[instKey]) chartInstances[instKey].destroy();
+
+  const sorted = Object.entries(data).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const labels = sorted.map(s => s[0]);
+  const values = sorted.map(s => s[1]);
+
+  chartInstances[instKey] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: values,
+        backgroundColor: '#111',
+        barThickness: 16
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: {
+          ticks: { font: { size: 10, weight: 300 }, stepSize: 1 },
+          grid: { color: '#f0f0f0' }
+        },
+        y: {
+          ticks: { font: { size: 10, weight: 300 } },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+}
+
+function renderLine(canvasId, data, instKey) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  if (chartInstances[instKey]) chartInstances[instKey].destroy();
+
+  const sortedKeys = Object.keys(data).sort();
+  const labels = sortedKeys.map(k => k.slice(5)); // MM-DD
+  const values = sortedKeys.map(k => data[k]);
+
+  chartInstances[instKey] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: values,
+        borderColor: '#000',
+        backgroundColor: 'rgba(0,0,0,.03)',
+        fill: true,
+        borderWidth: 1,
+        pointRadius: 1.5,
+        pointBackgroundColor: '#000',
+        tension: 0.2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: {
+          ticks: { font: { size: 9, weight: 300 }, maxTicksLimit: 15, autoSkip: true },
+          grid: { display: false }
+        },
+        y: {
+          ticks: { font: { size: 10, weight: 300 }, stepSize: 1 },
+          grid: { color: '#f0f0f0' },
+          min: 0
+        }
+      }
+    }
+  });
+}
+
+// ==== DATA TAB ====
+// Export JSON
+document.getElementById('btn-export-json').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'daily-log-' + todayStr() + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('已导出 JSON');
+});
+
+// Export CSV
+document.getElementById('btn-export-csv').addEventListener('click', () => {
+  const rows = [['日期', '活动', '分类', '情绪', '备注']];
+  const dates = Object.keys(d.logs).sort();
+  dates.forEach(date => {
+    const entries = d.logs[date];
+    entries.forEach(entry => {
+      const act = d.activities.find(a => a.id === entry.activityId);
+      const mood = d.moods.find(m => m.id === entry.moodId);
+      rows.push([
+        date,
+        act ? act.name : '(已删除)',
+        act ? (act.category || '') : '',
+        mood ? mood.label : '',
+        entry.notes || ''
+      ]);
+    });
+  });
+
+  const csvContent = rows.map(r => r.map(c => '"' + (c || '').replace(/"/g, '""') + '"').join(',')).join('\n');
+  const bom = '﻿';
+  const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'daily-log-' + todayStr() + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('已导出 CSV');
+});
+
+// Print / PDF
+document.getElementById('btn-print').addEventListener('click', () => {
+  const pa = document.getElementById('print-area');
+  let html = '<style>';
+  html += 'body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-weight:300;color:#111;font-size:13px;line-height:1.6}';
+  html += 'h1{font-size:18px;font-weight:400;margin-bottom:16px;letter-spacing:.04em}';
+  html += 'h2{font-size:14px;font-weight:400;margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid #e5e5e5;letter-spacing:.03em}';
+  html += 'table{width:100%;border-collapse:collapse;margin-bottom:16px}';
+  html += 'th,td{padding:6px 8px;text-align:left;font-size:12px;border-bottom:1px solid #f0f0f0}';
+  html += 'th{font-weight:400;color:#666;font-size:11px;letter-spacing:.04em}';
+  html += '.mood-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:middle}';
+  html += '@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+  html += '</style>';
+  html += '<h1>每日活动记录</h1>';
+
+  const dates = Object.keys(d.logs).sort().reverse();
+  if (dates.length === 0) {
+    html += '<p style="color:#999">暂无记录</p>';
+  }
+  dates.forEach(date => {
+    const entries = d.logs[date];
+    if (entries.length === 0) return;
+    html += '<h2>' + date + '</h2>';
+    html += '<table><tr><th>活动</th><th>分类</th><th>情绪</th><th>备注</th></tr>';
+    entries.forEach(entry => {
+      const act = d.activities.find(a => a.id === entry.activityId);
+      const mood = d.moods.find(m => m.id === entry.moodId);
+      html += '<tr>';
+      html += '<td>' + escHtml(act ? act.name : '(已删除)') + '</td>';
+      html += '<td>' + escHtml(act ? (act.category || '') : '') + '</td>';
+      html += '<td>' + (mood ? '<span class="mood-dot" style="background:' + mood.color + '"></span>' + mood.emoji + ' ' + escHtml(mood.label) : '') + '</td>';
+      html += '<td>' + escHtml(entry.notes || '') + '</td>';
+      html += '</tr>';
+    });
+    html += '</table>';
+  });
+
+  pa.innerHTML = html;
+  pa.style.display = 'block';
+  window.print();
+  pa.style.display = 'none';
+});
+
+// Import JSON
+document.getElementById('btn-import-trigger').addEventListener('click', () => {
+  document.getElementById('file-import').click();
+});
+
+document.getElementById('file-import').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const imported = JSON.parse(reader.result);
+      if (!imported || typeof imported !== 'object') throw new Error('Invalid');
+      mergeData(imported);
+      save();
+      toast('导入成功');
+      renderRecord();
+      renderLibrary();
+    } catch (err) {
+      toast('文件格式错误');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+function mergeData(imp) {
+  // Merge categories
+  if (Array.isArray(imp.categories)) {
+    imp.categories.forEach(c => {
+      if (!d.categories.includes(c)) d.categories.push(c);
+    });
+  }
+  // Merge moods
+  if (Array.isArray(imp.moods)) {
+    imp.moods.forEach(m => {
+      if (!d.moods.find(dm => dm.id === m.id || dm.label === m.label)) {
+        d.moods.push(m);
+      }
+    });
+  }
+  // Merge activities (by id)
+  if (Array.isArray(imp.activities)) {
+    imp.activities.forEach(a => {
+      if (!d.activities.find(da => da.id === a.id)) {
+        d.activities.push(a);
+      }
+    });
+  }
+  // Merge logs (by date, append)
+  if (imp.logs && typeof imp.logs === 'object') {
+    Object.keys(imp.logs).forEach(date => {
+      if (!d.logs[date]) d.logs[date] = [];
+      const existingIds = new Set(d.logs[date].map(e => e.activityId + '|' + e.moodId + '|' + e.notes));
+      imp.logs[date].forEach(entry => {
+        const key = (entry.activityId || '') + '|' + (entry.moodId || '') + '|' + (entry.notes || '');
+        if (!existingIds.has(key)) {
+          d.logs[date].push({
+            activityId: entry.activityId || '',
+            moodId: entry.moodId || (d.moods[0] ? d.moods[0].id : 'm1'),
+            notes: entry.notes || ''
+          });
+        }
+      });
+    });
+  }
+}
+
+// ==== MISC ====
+// Enter key for category input
+document.getElementById('cat-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('btn-add-cat').click();
+});
+document.getElementById('act-name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('btn-add-act').click();
+});
+
+// ==== INIT ====
+load();
+
+// Ensure we have at least the default moods
+if (!d.moods || d.moods.length === 0) {
+  d.moods = JSON.parse(JSON.stringify(DEF.moods));
+}
+
+initDrag(document.getElementById('log-list'));
+renderRecord();
+renderLibrary();
+</script>
+
+</body>
+</html>
