@@ -1062,7 +1062,7 @@ function renderCharts() {
   let moodCounts = {};
   let actCounts = {};
   const dailyCounts = {};
-  const allDates = Object.keys(d.logs).filter(d => d.logs[d].length > 0 && isInRange(d, start, end)).sort();
+  const allDates = Object.keys(d.logs).filter(ds => d.logs[ds] && d.logs[ds].length > 0 && isInRange(ds, start, end)).sort();
 
   // Fill daily count range
   if (chartRange > 0) {
